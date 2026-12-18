@@ -66,7 +66,7 @@ function sweep(solver::F, candidates, f₀, H₀; D=nothing, options::SweepOptio
     history = SweepIteration[]
     stable = true
 
-    while memory < options.memory && length(f₀) < options.max_samples || all(f -> f ∈ sampled, candidates)
+    while memory < options.memory && length(f₀) < options.max_samples && any(f -> f ∉ sampled, candidates)
         
         loewner_pseudo_errors!(errors, Hₖ, candidates, model1, model2, options.Δf, options.nthreads; blas_threads=options.blas_threads)
 
