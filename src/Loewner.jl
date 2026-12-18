@@ -172,11 +172,10 @@ function vw_mfti(Ha, Hb)
     for j in eachindex(Ha)
         W[:, (j-1)*m+1:j*m] .= Ha[j]
     end
-
     for j in eachindex(Hb)
         V[(j-1)*p+1:j*p, :] .= Hb[j]
     end
-
+    
     #for j in eachindex(Ha, Hb)
     #    cols = (j-1)*m+1:j*m
     #    rows = (j-1)*p+1:j*p

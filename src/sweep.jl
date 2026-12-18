@@ -160,7 +160,6 @@ function barycentric_sweep(solver::F, candidates, f₀, H₀; options::Barycentr
     #L = build_barycentric_loewner(f₀, model.values)
     H₀ = [ComplexF64.(H) for H in H₀]
     model = barycentric_model(f₀, H₀, options)
-    model.weights .= barycentric_weights(L)
     indicators = zeros(length(candidates))
     history = SweepIteration[]
     memory = 0
@@ -178,6 +177,7 @@ function barycentric_sweep(solver::F, candidates, f₀, H₀; options::Barycentr
         push!(f₀, f_new)
         push!(H₀, ComplexF64.(H_new))
         model = barycentric_model(f₀, H₀, options)
+        push!(sampled, f_new)
         
         if options.relative_convergence
             current = map(model, candidates)
