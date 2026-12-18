@@ -23,7 +23,7 @@ Options for the Loewner frequency sweep.
     Δf::Float64 = 1e-5
     q1::Int = 8
     q2::Int = 12
-    adaptive::Bool = false
+    adaptive::Bool = true
     tol::Float64 = 10^(-60 / 20)
     n0::Int = 5
     max_samples::Int = 100
@@ -172,7 +172,7 @@ function vw_mfti(Ha, Hb)
     for j in eachindex(Ha)
         W[:, (j-1)*m+1:j*m] .= Ha[j]
     end
-    
+
     for j in eachindex(Hb)
         V[(j-1)*p+1:j*p, :] .= Hb[j]
     end
