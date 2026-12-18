@@ -26,6 +26,7 @@ Base.@kwdef struct BarycentricOptions
     stability_tol::Float64 = tol
     stability_floor::Float64 = eps(Float64)
     adaptive::Bool = true
+    conjugate::Bool = true
     n0::Int = 10
     nthreads::Int = 1
 end
@@ -77,26 +78,6 @@ end
 response_entries(H::Number) = H
 response_entries(H::AbstractArray) = vec(H)
 
-# pos/neg partition of sample data
-function partition_loewner(frequencies::AbstractVector{T}, samples) where T
-
-    n = length(frequencies)
-    sa = Vector{Complex{T}}(undef, n)
-    sb = Vector{Complex{T}}(undef, n)
-    Ha = Vector{eltype(samples)}(undef, n)
-    Hb = similar(Ha)
-
-    for k in eachindex(frequencies)
-        s = s_transform(frequencies[k])
-        sb[k] = s
-        Hb[k] = samples[k]
-        sa[k] = conj(s)
-        Ha[k] = conj(samples[k])
-    end
-
-    return sa, sb, Ha, Hb
-end
-
 function build_loewner(sa::AbstractVector{T}, sb, Ha, Hb) where T
     d = length(Hb[1])
     L = zeros(T, length(sa)*d, length(sb))
@@ -109,40 +90,18 @@ function build_loewner(sa::AbstractVector{T}, sb, Ha, Hb) where T
     return L
 end
 
-function build_barycentric_loewner(frequencies::AbstractVector, samples)
-    sa, sb, Ha, Hb = partition_loewner(frequencies, samples)
-    return build_loewner(sa, sb, Ha, Hb)
-end
-
-function append_loewner(L, supports, values, f::Real, H)
-    n = length(supports)
-    d = length(H)
-    s = s_transform(f)
-    sa_new = conj(s)
-    H_new = conj(H)
-
-    Lnew = zeros(eltype(L), (n+1)*d, n+1)
-    Lnew[1:n*d, 1:n] .= L
-
-    for i in eachindex(supports)
-        rows = (i-1)*d + 1:i*d
-        Lnew[rows, n+1] .= response_entries((conj(values[i]) - H) / (conj(supports[i]) - s)) # vec for MIMO
-    end
-
-    rows = n*d + 1:(n+1)*d
-    for j in eachindex(supports)
-        Lnew[rows, j] .= response_entries((H_new - values[j]) / (sa_new - supports[j])) # vec for MIMO
-    end
-    Lnew[rows, n+1] .= response_entries((H_new - H) / (sa_new - s)) # vec for MIMO
-
-    return Lnew
+function barycentric_model(f, H, options)
+    order = sortperm(f)
+    sa, sb, Ha, Hb = loewner_partition_evenodd(f[order], H[order]; conjugate=options.conjugate)
+    L = build_loewner(sa, sb, Ha, Hb)
+    return BarycentricModel(sb, barycentric_weights(L), Hb, options.denom_tol)
 end
 
 @inline s_transform(f) = im * 2 * pi * f
 @inline f_transform(s) = imag(s)/(2* π)
 
 function barycentric_weights(L::AbstractMatrix{Complex{T}}) where T
-    return svd(qr(L).R).V[:, end]
+    return svd(qr(L).R; full = true).V[:, end]
 end
 
 # Q(z) = sum(q_j/(z-z_j)), Eq(5).
@@ -171,4 +130,3 @@ function compute_indicators!(indicators, model, candidates, options::Barycentric
     end
     return indicators
 end
-

@@ -32,6 +32,7 @@ Options for the Loewner frequency sweep.
     relative_convergence::Bool = true
     stability_tol::Float64 = tol
     stability_floor::Float64 = eps(Float64)
+    conjugate::Bool = true
     nthreads::Int = 1
     blas_threads::Int = 1
 end
@@ -93,9 +94,16 @@ function (model::DescriptorModel)(f::AbstractVector)
     end
 end
 
-function loewner_partition_evenodd(f, S)
+function loewner_partition_evenodd(f, S; conjugate = true)
     n = length(f)
     n == length(S) || throw(ArgumentError("f and S must have same length"))
+
+    if !conjugate
+        odd, even = 1:2:n, 2:2:n
+        s = s_transform.(f)
+        return s[even], s[odd], S[even], S[odd]
+    end
+
     any(iszero, f) && throw(ArgumentError("f contains 0. Use fmin > 0 to avoid s == conj(s)."))
 
     sa = Vector{ComplexF64}(undef, n)
@@ -160,12 +168,21 @@ function vw_mfti(Ha, Hb)
     m = size(Ha[1], 2)
     W = Matrix{ComplexF64}(undef, p, length(Ha) * m)
     V = Matrix{ComplexF64}(undef, length(Hb) * p, m)
-    for j in eachindex(Ha, Hb)
-        cols = (j-1)*m+1:j*m
-        rows = (j-1)*p+1:j*p
-        W[:, cols] .= Ha[j]
-        V[rows, :] .= Hb[j]
+
+    for j in eachindex(Ha)
+        W[:, (j-1)*m+1:j*m] .= Ha[j]
     end
+    
+    for j in eachindex(Hb)
+        V[(j-1)*p+1:j*p, :] .= Hb[j]
+    end
+
+    #for j in eachindex(Ha, Hb)
+    #    cols = (j-1)*m+1:j*m
+    #    rows = (j-1)*p+1:j*p
+    #    W[:, cols] .= Ha[j]
+    #    V[rows, :] .= Hb[j]
+    #end
     return V, W
 end
 

@@ -57,7 +57,7 @@ function sweep(solver::F, candidates, f₀, H₀; D=nothing, options::SweepOptio
     Hₖ = [zero(D) for _ in candidates]
     Hₖ₋₁ = [zero(D) for _ in candidates]
 
-    sa, sb, Ha, Hb = loewner_partition_evenodd(f₀, [H - D for H in H₀])
+    sa, sb, Ha, Hb = loewner_partition_evenodd(f₀, [H - D for H in H₀]; conjugate=options.conjugate)
     L, σL = loewner_mfti(Ha, Hb, sa, sb)
     V, W = vw_mfti(Ha, Hb)
     model1, model2 = loewner_models(L, σL, V, W, f₀, D, options)
@@ -96,7 +96,7 @@ function sweep(solver::F, candidates, f₀, H₀; D=nothing, options::SweepOptio
         permute!(f₀, sort_idx)
         permute!(H₀, sort_idx)
 
-        sa, sb, Ha, Hb = loewner_partition_evenodd(f₀, [H - D for H in H₀])
+        sa, sb, Ha, Hb = loewner_partition_evenodd(f₀, [H - D for H in H₀]; conjugate=options.conjugate)
         L, σL = loewner_mfti(Ha, Hb, sa, sb)
         V, W = vw_mfti(Ha, Hb)
         model1, model2 = loewner_models(L, σL, V, W, f₀, D, options)
@@ -156,8 +156,10 @@ function barycentric_sweep(solver::F, candidates, f₀, H₀; options::Barycentr
     f₀ = Float64.(collect(f₀))
     candidates = collect(candidates)
     sampled = Set(f₀)
-    model = BarycentricModel(s_transform.(f₀), zeros(ComplexF64, length(f₀)), [ComplexF64.(H) for H in H₀], options.denom_tol)
-    L = build_barycentric_loewner(f₀, model.values)
+    #model = BarycentricModel(s_transform.(f₀), zeros(ComplexF64, length(f₀)), [ComplexF64.(H) for H in H₀], options.denom_tol)
+    #L = build_barycentric_loewner(f₀, model.values)
+    H₀ = [ComplexF64.(H) for H in H₀]
+    model = barycentric_model(f₀, H₀, options)
     model.weights .= barycentric_weights(L)
     indicators = zeros(length(candidates))
     history = SweepIteration[]
@@ -165,7 +167,7 @@ function barycentric_sweep(solver::F, candidates, f₀, H₀; options::Barycentr
     stable = true
     previous = options.relative_convergence ? map(model, candidates) : empty(model.values)
 
-    while memory < options.memory && length(model.supports) < options.max_samples && any(f -> f ∉ sampled, candidates)
+    while memory < options.memory && length(f₀) < options.max_samples && any(f -> f ∉ sampled, candidates)
         compute_indicators!(indicators, model, candidates, options)
         idx = argmax(Base.Fix1(getindex, indicators), (i for i in eachindex(candidates) if candidates[i] ∉ sampled))
         f_new = candidates[idx]
@@ -173,13 +175,10 @@ function barycentric_sweep(solver::F, candidates, f₀, H₀; options::Barycentr
         error_act = norm(model(f_new) - H_new) / (norm(H_new) + options.delta)
         push!(history, SweepIteration(f_new, indicators[idx], error_act))
 
-        L = append_loewner(L, model.supports, model.values, f_new, H_new)
-        push!(model.supports, s_transform(f_new))
-        push!(model.values, H_new)
-        resize!(model.weights, length(model.supports))
-        model.weights .= barycentric_weights(L)
-        push!(sampled, f_new)
-
+        push!(f₀, f_new)
+        push!(H₀, ComplexF64.(H_new))
+        model = barycentric_model(f₀, H₀, options)
+        
         if options.relative_convergence
             current = map(model, candidates)
             delta = approximation_convergence(current, previous; floor=options.stability_floor)
@@ -191,7 +190,7 @@ function barycentric_sweep(solver::F, candidates, f₀, H₀; options::Barycentr
 
     if memory >= options.memory
         termination = :tolerance
-    elseif length(model.supports) >= options.max_samples
+    elseif length(f₀) >= options.max_samples
         termination = :max_samples
     else
         termination = :max_iterations
