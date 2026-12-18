@@ -34,7 +34,7 @@ predictions to be stable over the candidate grid.
 """
 function sweep(solver::F, candidates; D =nothing, options::SweepOptions = SweepOptions(), convergence_tol = options.stability_tol) where F
     fmin, fmax = extrema(candidates)
-    f₀ = options.adaptive ? [fmin, fmax] : semi_adaptive_freqs(fmin, fmax, max(2, options.n0))
+    f₀ = options.adaptive ? [fmin, fmax] : nearest_candidates(semi_adaptive_freqs(fmin, fmax, max(2, options.n0)), candidates)
     H₀ = map(solver, f₀)
     return sweep(solver, candidates, f₀, H₀; D, options, convergence_tol)
 end
@@ -141,7 +141,7 @@ sample update on the original candidate grid.
 """
 function barycentric_sweep(solver::F, candidates; options::BarycentricOptions=BarycentricOptions()) where F
     fmin, fmax = extrema(candidates)
-    f₀ = options.adaptive ? [fmin, fmax] : semi_adaptive_freqs(fmin, fmax, max(2, options.n0))
+    f₀ = options.adaptive ? [fmin, fmax] : nearest_candidates(semi_adaptive_freqs(fmin, fmax, max(2, options.n0)), candidates)
     H₀ = map(solver, f₀)
     return barycentric_sweep(solver, candidates, f₀, H₀; options)
 end

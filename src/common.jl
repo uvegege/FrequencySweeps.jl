@@ -54,6 +54,7 @@ function relative_error!(difference, reference; floor=0.0)
     return iszero(change) ? zero(change) : change / max(magnitude(reference), floor)
 end
 
+
 relative_change(current, previous; floor=0.0) = relative_error!(current - previous, current; floor)
 
 function approximation_convergence(current::F, previous::G, frequencies; floor=eps()) where {F, G}
@@ -92,3 +93,5 @@ function weighted_pseudoerrors!(pseudoerrors, candidates, sampled, α)
     @. pseudoerrors *= (distances / dmax)^α
     return pseudoerrors
 end
+
+nearest_candidates(frequencies, candidates) = unique(argmin(c -> abs(c - f), candidates) for f in frequencies)
