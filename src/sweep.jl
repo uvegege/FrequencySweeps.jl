@@ -114,8 +114,8 @@ function sweep(solver::F, candidates, f₀, H₀; D=nothing, options::SweepOptio
 end
 
 """
-    barycentric_sweep(solver, candidates; options=GreedyLoewnerConfig())
-    barycentric_sweep(solver, candidates, f₀, H₀; options=GreedyLoewnerConfig())
+    barycentric_sweep(solver, candidates; options=BarycentricOptions())
+    barycentric_sweep(solver, candidates, f₀, H₀; options=BarycentricOptions())
 
 Build a barycentric approximation by selecting the maximum inverse denominator,
 validating against the solver, and incorporating each new sample. Stop after
@@ -130,7 +130,7 @@ sample update on the original candidate grid.
 - `H₀`: solver responses at `f₀`, in the same order.
 
 # Keywords
-- `options::GreedyLoewnerConfig = GreedyLoewnerConfig()`: initialization, validation, threading and stopping parameters, including optional temporal stability.
+- `options::BarycentricOptions = BarycentricOptions()`: initialization, validation, threading and stopping parameters, including optional temporal stability.
 
 # Returns
 - `SweepResult`: final barycentric model, validation history and stopping reason. The model stores all support nodes and corresponding samples.
@@ -139,14 +139,14 @@ sample update on the original candidate grid.
 [Pradovera, *Toward a certified greedy Loewner framework with minimal sampling*](https://doi.org/10.1007/s10444-023-10091-7).
 
 """
-function barycentric_sweep(solver::F, candidates; options::GreedyLoewnerConfig=GreedyLoewnerConfig()) where F
+function barycentric_sweep(solver::F, candidates; options::BarycentricOptions=BarycentricOptions()) where F
     fmin, fmax = extrema(candidates)
     f₀ = options.adaptive ? [fmin, fmax] : semi_adaptive_freqs(fmin, fmax, max(2, options.n0))
     H₀ = map(solver, f₀)
     return barycentric_sweep(solver, candidates, f₀, H₀; options)
 end
 
-function barycentric_sweep(solver::F, candidates, f₀, H₀; options::GreedyLoewnerConfig=GreedyLoewnerConfig()) where F
+function barycentric_sweep(solver::F, candidates, f₀, H₀; options::BarycentricOptions=BarycentricOptions()) where F
     length(f₀) == length(H₀) || throw(ArgumentError("f₀ and H₀ must have same length"))
     if options.relative_convergence
         isfinite(options.stability_tol) && options.stability_tol >= 0 || throw(ArgumentError("invalid stability tolerance"))
